@@ -160,7 +160,7 @@ export default function Dashboard() {
 	const handleRefresh = async () => {
 		setLoading(true);
 		try {
-			const data = await getDashboardInsights();
+			const data = await getDashboardInsights({ cache: false });
 			setInsights(data);
 		} catch (requestError) {
 			setError(requestError?.response?.data?.message || "Failed to refresh dashboard insights");

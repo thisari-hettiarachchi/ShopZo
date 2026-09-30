@@ -25,8 +25,8 @@ export const getAnalytics = async () => {
 	return data;
 };
 
-export const getDashboardInsights = async () => {
-	const { data } = await api.get("/api/admin/insights");
+export const getDashboardInsights = async (options = {}) => {
+	const { data } = await api.get("/api/admin/insights", options);
 	return data;
 };
 

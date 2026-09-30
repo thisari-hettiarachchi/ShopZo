@@ -8,6 +8,36 @@ import PromoSection from "../../components/sections/home/PromoSection";
 import ValuePropsSection from "../../components/sections/home/ValuePropsSection";
 import JustForYouSection from "../../components/sections/home/JustForYouSection";
 import { API_BASE_URL } from "../../api/base";
+import { createCachedResource } from "../../utils/cachedResource";
+import { getProductsResource } from "../../api/productApi";
+
+const createHomeResource = (path, params) => createCachedResource(async () => {
+  const response = await axios.get(`${API_BASE_URL}/${path}`, { params });
+  if (!Array.isArray(response.data)) {
+    throw new Error(`Invalid home ${path} response`);
+  }
+  return response.data;
+});
+
+const categoriesResource = createHomeResource("categories");
+const productsResource = getProductsResource();
+const bannersResource = createHomeResource("banners");
+
+function useHomeResource(resource) {
+  const [data, setData] = useState(() => resource.read() ?? []);
+
+  useEffect(() => {
+    let cancelled = false;
+    resource.load().then((result) => {
+      if (!cancelled) setData(result);
+    }).catch(console.error);
+    return () => {
+      cancelled = true;
+    };
+  }, [resource]);
+
+  return data;
+}
 
 if (typeof document !== "undefined" && !document.getElementById("shopzo-fonts")) {
   const link = document.createElement("link");
@@ -32,24 +62,9 @@ const FONT_STYLE = `
 `;
 
 export default function Home() {
-  const [categories, setCategories] = useState([]);
-  const [products, setProducts] = useState([]);
-  const [promoBanners, setPromoBanners] = useState([]);
-
-  useEffect(() => {
-    axios.get(`${API_BASE_URL}/categories`).then((response) => setCategories(response.data)).catch(console.error);
-  }, []);
-
-  useEffect(() => {
-    axios
-      .get(`${API_BASE_URL}/products`, { params: { limit: 24 } })
-      .then((response) => setProducts(Array.isArray(response.data) ? response.data : []))
-      .catch(console.error);
-  }, []);
-
-  useEffect(() => {
-    axios.get(`${API_BASE_URL}/banners`).then((response) => setPromoBanners(response.data)).catch(console.error);
-  }, []);
+  const categories = useHomeResource(categoriesResource);
+  const products = useHomeResource(productsResource);
+  const promoBanners = useHomeResource(bannersResource);
 
   return (
     <div className="shopzo-root bg-[var(--bg-main)]">

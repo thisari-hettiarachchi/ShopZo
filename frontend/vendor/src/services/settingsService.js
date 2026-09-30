@@ -1,4 +1,4 @@
-import axios from "axios";
+import axios from "./cachedApi";
 import { CLIENT_API_BASE_URL } from "./base";
 
 const API = axios.create({

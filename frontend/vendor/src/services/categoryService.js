@@ -1,4 +1,4 @@
-import axios from "axios";
+import axios from "./cachedApi";
 import {
   ADMIN_API_BASE_URL,
   CLIENT_API_BASE_URL,

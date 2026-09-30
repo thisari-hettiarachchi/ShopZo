@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import Order from "./Order.js";
 
 const commissionSchema = new mongoose.Schema(
   {
@@ -10,7 +11,7 @@ const commissionSchema = new mongoose.Schema(
     },
     order: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Order",
+      ref: Order.modelName,
       required: true,
       unique: true,
     },

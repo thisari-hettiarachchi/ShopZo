@@ -10,10 +10,11 @@ import {
   ShieldCheck,
   Mail,
   Bell,
+  LogOut,
 } from "lucide-react";
 import { getVendorProfile } from "../services/vendorService";
 import { useNavigate } from "react-router-dom";
-import { getVendorToken, readVendorSession, saveVendorSession } from "../utils/authStorage";
+import { clearVendorSession, getVendorToken, readVendorSession, saveVendorSession } from "../utils/authStorage";
 import { getVendorNotifications } from "../services/featureService";
 
 const STORAGE_KEY = "vendorProfile";
@@ -288,6 +289,19 @@ export default function VendorProfilePage() {
               </p>
             </div>
           </div>
+        </div>
+        <div className="mt-6 border-t border-[var(--border)] pt-6">
+          <button
+            type="button"
+            onClick={() => {
+              clearVendorSession();
+              navigate("/auth", { replace: true });
+            }}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-red-500/30 px-5 py-3 text-sm font-semibold text-red-500 transition hover:bg-red-500/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 sm:w-auto"
+          >
+            <LogOut size={18} />
+            Logout
+          </button>
         </div>
       </div>
     </div>

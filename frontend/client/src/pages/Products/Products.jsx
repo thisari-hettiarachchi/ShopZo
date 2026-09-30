@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Star, X } from "lucide-react";
 import ProductGrid from "../../components/sections/product/ProductGrid";
-import { fetchProducts } from "../../api/productApi";
+import { getProductsResource } from "../../api/productApi";
+import useCachedResource from "../../hooks/useCachedResource";
 import { fetchCategories } from "../../api/categoryApi";
 import { capitalizeText, filterBestSellers, filterNewArrivals } from "../../utils/productHelpers";
 
@@ -33,7 +34,6 @@ const FONT_STYLE = `
 
 export default function Products() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [filters, setFilters] = useState({
     shippedFrom: [],
@@ -95,8 +95,7 @@ export default function Products() {
     };
   }, [categories, updateCategoryScrollState]);
 
-  useEffect(() => {
-    const params = {
+  const productsResource = useMemo(() => getProductsResource({
       q: searchText,
       category: selectedCategory,
       minPrice: filters.price.min || searchParams.get("minPrice") || "",
@@ -104,12 +103,8 @@ export default function Products() {
       rating: filters.rating || searchParams.get("rating") || "",
       location: filters.shippedFrom[0] || "",
       sort: sortBy,
-    };
-
-    fetchProducts(params).then((data) =>
-      setProducts(Array.isArray(data) ? data : [])
-    );
-  }, [filters, searchText, searchParams, selectedCategory, sortBy]);
+  }), [filters, searchText, searchParams, selectedCategory, sortBy]);
+  const { data: products, loading, error } = useCachedResource(productsResource);
 
   const handleCheckbox = (type, value) => {
     setFilters((prev) => {
@@ -478,7 +473,13 @@ export default function Products() {
           )}
         </div>
 
-        <ProductGrid products={filteredProducts} />
+        {loading ? (
+          <p role="status" className="py-10 text-center text-[var(--text-secondary)]">Loading products...</p>
+        ) : error && products.length === 0 ? (
+          <p role="alert" className="py-10 text-center text-[var(--text-secondary)]">Unable to load products. Please try again.</p>
+        ) : (
+          <ProductGrid products={filteredProducts} />
+        )}
       </div>
     </div>
   );

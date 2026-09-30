@@ -1,4 +1,5 @@
 import { API_BASE_URL, authHeaders } from "./base";
+import { createProductListCache } from "../utils/productListCache";
 
 const BASE_URL = `${API_BASE_URL}/products`;
 
@@ -9,8 +10,11 @@ export const fetchProducts = async (params = {}) => {
   });
 
   const res = await fetch(query.toString() ? `${BASE_URL}?${query}` : BASE_URL);
+  if (!res.ok) throw new Error("Failed to fetch products");
   return res.json();
 };
+
+export const getProductsResource = createProductListCache(fetchProducts);
 
 export const fetchProductById = async (id) => {
   const res = await fetch(`${BASE_URL}/${id}`);

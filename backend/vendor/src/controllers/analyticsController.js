@@ -21,7 +21,7 @@ export const getDashboardAnalytics = async (req, res) => {
 
     // 1. Fetch vendor orders, products, coupons, and review stats from DB
     const [orders, products, lowStock, activeCoupons, reviewOverview] = await Promise.all([
-      Order.find({ vendor: vendorId }).populate("user", "name email").populate("products.product", "name price").sort({ createdAt: -1 }),
+      Order.find({ vendor: vendorId }).populate("user", "name email").populate("products.product", "name price").sort({ createdAt: -1 }).lean(),
       Product.find({ vendor: vendorId }).select("category").lean(),
       Product.countDocuments({ vendor: vendorId, stock: { $lte: 10 } }),
       Coupon.countDocuments({ vendor: vendorId, isActive: true }),
@@ -131,8 +131,10 @@ export const getVendorEarnings = async (req, res) => {
     if (!vendorId) return res.status(401).json({ message: "Unauthorized" });
 
     const orders = await Order.find({ vendor: vendorId })
+      .select("user total paymentMethod paymentStatus status createdAt")
       .populate("user", "name email")
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
 
     let grossSettled = 0;
     let pendingAmount = 0;

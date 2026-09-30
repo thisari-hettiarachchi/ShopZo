@@ -61,19 +61,22 @@ export default function Dashboard() {
   const [requesting, setRequesting] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
     const fetchAnalytics = async () => {
       try {
         const res = await getDashboardAnalytics();
-        setData(res.data);
-        const lowStockRes = await getLowStockAlerts(10);
-        setLowStockAlerts(lowStockRes.data?.alerts || []);
+        if (!cancelled) setData(res.data);
       } catch (error) {
         console.error("Failed to fetch analytics", error);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
     fetchAnalytics();
+    getLowStockAlerts(10).then((res) => {
+      if (!cancelled) setLowStockAlerts(res.data?.alerts || []);
+    }).catch(console.error);
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
