@@ -1,4 +1,6 @@
-# 🛍️ ShopZo – Multi-Vendor Online Marketplace
+<img width="1716" height="916" alt="shopzo" src="https://github.com/user-attachments/assets/0f8b5e8a-07d3-40fb-a7fa-d0c9f753150c" />
+
+## 🛍️ ShopZo – Multi-Vendor Online Marketplace
 
 ShopZo is a full-stack e-commerce platform that brings customers, independent vendors, and administrators together. Customers can discover and purchase products, vendors can manage their stores and orders, and administrators can oversee marketplace operations through separate web dashboards.
 
