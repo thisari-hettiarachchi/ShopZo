@@ -1,4 +1,4 @@
-import axios from "axios";
+import axios from "./cachedApi";
 
 const configuredApiBaseUrl =
   import.meta.env.VITE_API_BASE_URL?.trim() ||

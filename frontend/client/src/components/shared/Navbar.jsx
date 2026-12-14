@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
+import { formatCurrency } from '../../utils/formatCurrency'
 import { toast } from 'react-toastify'
 import {
   Search,
@@ -20,6 +21,8 @@ import Assets from '../../assets/assets'
 import { fetchProductSuggestions } from '../../api/productApi'
 import { fetchCategories } from '../../api/categoryApi'
 import { API_BASE_URL, authHeaders } from '../../api/base'
+import { capitalizeText } from '../../utils/productHelpers'
+import { expireSession } from '../../utils/session'
 
 export default function Navbar() {
   const navigate = useNavigate()
@@ -113,10 +116,16 @@ export default function Navbar() {
     if (!token) return;
 
     const loadNotifications = async () => {
+      const requestToken = localStorage.getItem("token");
+      if (!requestToken) return;
       try {
         const res = await fetch(`${API_BASE_URL}/user/notifications`, {
           headers: authHeaders(),
         });
+        if (res.status === 401) {
+          expireSession(requestToken);
+          return;
+        }
         if (!res.ok) return;
         const data = await res.json();
         setNotifications(Array.isArray(data) ? data : []);
@@ -375,8 +384,8 @@ export default function Navbar() {
                         navigate(`/products/${item._id}`);
                       }}
                     >
-                      <p className="text-sm font-semibold">{item.name}</p>
-                      <p className="text-xs text-[var(--text-secondary)]">Rs. {item.price} • {item.category}</p>
+                      <p className="text-sm font-semibold">{capitalizeText(item.name)}</p>
+                      <p className="text-xs text-[var(--text-secondary)]">{formatCurrency(item.price)} • {item.category}</p>
                     </button>
                   ))}
                 </div>

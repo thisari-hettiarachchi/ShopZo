@@ -13,9 +13,12 @@ import {
 } from "lucide-react";
 import { fetchCart } from "../../api/cartApi";
 import { getAddresses } from "../../services/addressService";
+import { formatCurrency } from "../../utils/formatCurrency";
 import { getUserProfile } from "../../services/userService";
 import { validateCoupon } from "../../services/checkoutService";
 import { useNavigate, useLocation } from "react-router-dom";
+import { formatVariantLabel } from "../../utils/productVariants";
+import { capitalizeText } from "../../utils/productHelpers";
 
 const emptyShipping = {
   fullName: "",
@@ -71,10 +74,13 @@ export default function CheckoutPage() {
               name: product.name,
               image: product.image,
               images: product.image ? [product.image] : product.images,
+              vendor: product.vendor,
             },
             price: product.price,
             qty: product.quantity || 1,
-            vendor: product.vendor,
+            vendor: typeof product.vendor === "object" ? product.vendor?._id || product.vendor?.id : product.vendor,
+            selectedSize: product.selectedSize || "",
+            selectedColor: product.selectedColor || null,
           }));
           setCartItems(buyNowProducts);
         } else {
@@ -166,7 +172,7 @@ export default function CheckoutPage() {
       const result = await validateCoupon(promoCode.trim(), itemsTotal);
       setDiscount(result);
       setIsPromoApplied(true);
-      toast.success(`Coupon "${result.code}" applied - Rs. ${result.discountAmount} off`);
+      toast.success(`Coupon "${result.code}" applied - ${formatCurrency(result.discountAmount)} off`);
     } catch (err) {
       setDiscount(null);
       setIsPromoApplied(false);
@@ -459,7 +465,7 @@ export default function CheckoutPage() {
                   <div>
                     <p className="font-semibold text-[var(--color-primary)]">{discount?.code}</p>
                     <p className="text-sm text-[var(--text-secondary)]">
-                      You saved Rs. {discountAmount.toLocaleString("en-LK")}
+                      You saved LKR {discountAmount.toLocaleString("en-LK")}
                     </p>
                   </div>
                   <button
@@ -516,21 +522,22 @@ export default function CheckoutPage() {
                   >
                     <img
                       src={item.product?.image || item.product?.images?.[0]}
-                      alt={item.product?.name || "Product"}
+                      alt={capitalizeText(item.product?.name) || "Product"}
                       className="h-16 w-16 rounded-xl border border-[var(--border)] bg-[var(--bg-muted)] object-contain"
                     />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
-                        {item.product?.name}
+                        {capitalizeText(item.product?.name)}
                       </p>
                       <p className="text-xs text-[var(--text-muted)]">
                         Qty: {item.qty}
+                        {formatVariantLabel(item) ? ` · ${formatVariantLabel(item)}` : ""}
                         {item.vendor?.storeName || item.vendor?.name
-                          ? ` · ${item.vendor?.storeName || item.vendor?.name}`
+                          ? ` · ${capitalizeText(item.vendor?.storeName || item.vendor?.name)}`
                           : ""}
                       </p>
                       <p className="mt-1 text-sm font-semibold text-[var(--color-primary)]">
-                        Rs. {(item.price * item.qty).toLocaleString("en-LK")}
+                        LKR {(item.price * item.qty).toLocaleString("en-LK")}
                       </p>
                     </div>
                   </div>
@@ -541,22 +548,22 @@ export default function CheckoutPage() {
             <div className="space-y-2 border-t border-[var(--border)] pt-4 text-sm">
               <div className="flex justify-between text-[var(--text-secondary)]">
                 <span>Items total</span>
-                <span>Rs. {itemsTotal.toLocaleString("en-LK")}</span>
+                <span>LKR {itemsTotal.toLocaleString("en-LK")}</span>
               </div>
               <div className="flex justify-between text-[var(--text-secondary)]">
                 <span>Delivery</span>
-                <span>Rs. {deliveryFee.toLocaleString("en-LK")}</span>
+                <span>LKR {deliveryFee.toLocaleString("en-LK")}</span>
               </div>
               {discountAmount > 0 && (
                 <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
                   <span>Coupon discount</span>
-                  <span>- Rs. {discountAmount.toLocaleString("en-LK")}</span>
+                  <span>- LKR {discountAmount.toLocaleString("en-LK")}</span>
                 </div>
               )}
               <div className="flex justify-between border-t border-[var(--border)] pt-3 text-lg font-bold text-[var(--text-primary)]">
                 <span>Total</span>
                 <span className="text-[var(--color-primary)]">
-                  Rs. {total.toLocaleString("en-LK")}
+                  LKR {total.toLocaleString("en-LK")}
                 </span>
               </div>
             </div>

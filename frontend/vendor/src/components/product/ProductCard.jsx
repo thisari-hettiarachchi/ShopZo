@@ -9,6 +9,8 @@ import {
   fetchWishlistApi,
 } from "../../api/wishlistApi";
 import { getVendorToken } from "../../utils/authStorage";
+import { getProductThumbnail } from "../../utils/productThumbnail";
+import { formatCurrency } from "../../utils/formatCurrency";
 
 export default function ProductCard({ product, token: propToken, onCartUpdate }) {
   const navigate = useNavigate();
@@ -17,6 +19,7 @@ export default function ProductCard({ product, token: propToken, onCartUpdate })
   const token = propToken || getVendorToken();
 
   const [isWishlisted, setIsWishlisted] = useState(false);
+  const thumbnail = getProductThumbnail(product);
 
   useEffect(() => {
     if (!token) return;
@@ -73,11 +76,11 @@ export default function ProductCard({ product, token: propToken, onCartUpdate })
       <div className="relative bg-[linear-gradient(160deg,var(--bg-muted),var(--bg-card))] p-5">
         {product.oldPrice && (
           <span className="absolute left-3 top-3 z-10 rounded-full bg-slate-950/80 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur dark:bg-white/90 dark:text-slate-900">
-            Save Rs. {Math.max(product.oldPrice - product.price, 0)}
+            Save {formatCurrency(Math.max(product.oldPrice - product.price, 0))}
           </span>
         )}
         <img
-          src={product.images?.[0]}
+          src={thumbnail || "https://via.placeholder.com/300x200"}
           alt={product.name}
           className="h-52 w-full object-contain transition duration-500 group-hover:scale-110"
         />
@@ -118,11 +121,11 @@ export default function ProductCard({ product, token: propToken, onCartUpdate })
 
         <div className="flex items-end justify-between gap-2">
           <span className="text-xl font-bold text-[var(--color-primary)]">
-            Rs. {product.price}
+            {formatCurrency(product.price)}
           </span>
           {product.oldPrice && (
             <span className="line-through text-sm text-[var(--text-muted)]">
-              Rs. {product.oldPrice}
+              {formatCurrency(product.oldPrice)}
             </span>
           )}
         </div>

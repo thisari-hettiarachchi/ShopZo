@@ -16,6 +16,8 @@ import { createCheckoutSession } from "../../services/checkoutService";
 import { createOrder } from "../../services/orderService";
 import { clearCartApi } from "../../api/cartApi";
 import { useNavigate, useLocation } from "react-router-dom";
+import { formatVariantLabel } from "../../utils/productVariants";
+import { capitalizeText } from "../../utils/productHelpers";
 
 export default function ProceedToPay() {
   const navigate = useNavigate();
@@ -80,6 +82,8 @@ export default function ProceedToPay() {
       name: item.product?.name,
       qty: item.qty || 1,
       price: item.price,
+      selectedSize: item.selectedSize || "",
+      selectedColor: item.selectedColor || null,
     }));
 
   const handlePlaceOrder = async () => {
@@ -92,7 +96,11 @@ export default function ProceedToPay() {
           items,
           shippingAddress: address,
           couponCode,
+          deliveryFee,
         });
+        if (!session?.url) {
+          throw new Error("Stripe did not return a checkout URL");
+        }
         window.location.href = session.url;
         return;
       }
@@ -261,16 +269,19 @@ export default function ProceedToPay() {
                 >
                   <img
                     src={item.product?.image || item.product?.images?.[0]}
-                    alt={item.product?.name || "Product"}
+                    alt={capitalizeText(item.product?.name) || "Product"}
                     className="h-14 w-14 rounded-xl border border-[var(--border)] bg-[var(--bg-muted)] object-contain"
                   />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
-                      {item.product?.name}
+                      {capitalizeText(item.product?.name)}
                     </p>
-                    <p className="text-xs text-[var(--text-muted)]">Qty: {item.qty}</p>
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Qty: {item.qty}
+                      {formatVariantLabel(item) ? ` · ${formatVariantLabel(item)}` : ""}
+                    </p>
                     <p className="mt-1 text-sm font-semibold text-[var(--color-primary)]">
-                      Rs. {(item.price * item.qty).toLocaleString("en-LK")}
+                      LKR {(item.price * item.qty).toLocaleString("en-LK")}
                     </p>
                   </div>
                 </div>
@@ -280,22 +291,22 @@ export default function ProceedToPay() {
             <div className="space-y-2 border-t border-[var(--border)] pt-4 text-sm">
               <div className="flex justify-between text-[var(--text-secondary)]">
                 <span>Items total</span>
-                <span>Rs. {itemsTotal.toLocaleString("en-LK")}</span>
+                <span>LKR {itemsTotal.toLocaleString("en-LK")}</span>
               </div>
               <div className="flex justify-between text-[var(--text-secondary)]">
                 <span>Delivery</span>
-                <span>Rs. {deliveryFee.toLocaleString("en-LK")}</span>
+                <span>LKR {deliveryFee.toLocaleString("en-LK")}</span>
               </div>
               {discountAmount > 0 && (
                 <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
                   <span>Coupon ({couponCode})</span>
-                  <span>- Rs. {discountAmount.toLocaleString("en-LK")}</span>
+                  <span>- LKR {discountAmount.toLocaleString("en-LK")}</span>
                 </div>
               )}
               <div className="flex justify-between border-t border-[var(--border)] pt-3 text-lg font-bold text-[var(--text-primary)]">
                 <span>Total</span>
                 <span className="text-[var(--color-primary)]">
-                  Rs. {total.toLocaleString("en-LK")}
+                  LKR {total.toLocaleString("en-LK")}
                 </span>
               </div>
             </div>

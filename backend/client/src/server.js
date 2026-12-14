@@ -1,6 +1,10 @@
+import dotenv from "dotenv";
+// Load env before route modules import Stripe / DB configs.
+dotenv.config();
+
 import express from "express";
 import cors from "cors";
-import dotenv from "dotenv";
+import compression from "compression";
 import connectDB from "./config/db.js";
 import authRoutes from "./routes/authRoutes.js";
 import connectCloudinary from "./config/cloudinary.js";
@@ -17,12 +21,14 @@ import orderRoutes from "./routes/orderRoutes.js";
 import chatRoutes from "./routes/chatRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
 import checkoutRoutes from "./routes/checkoutRoutes.js";
+import newsletterRoutes from "./routes/newsletterRoutes.js";
 import { stripeWebhook } from "./controllers/checkoutController.js";
 
-dotenv.config();
 connectCloudinary();
 
 const app = express();
+
+app.use(compression());
 
 const configuredOrigins = (process.env.CORS_ORIGIN || "")
   .split(",")
@@ -76,6 +82,7 @@ app.use("/api/user", orderRoutes);
 app.use("/api/chat", chatRoutes);
 app.use("/api/user/notifications", notificationRoutes);
 app.use("/api/checkout", checkoutRoutes);
+app.use("/api/newsletter", newsletterRoutes);
 
 app.get("/", (req, res) => res.send("ShopZo API running 🚀"));
 

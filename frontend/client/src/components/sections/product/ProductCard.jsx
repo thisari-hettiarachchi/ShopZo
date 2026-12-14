@@ -5,10 +5,11 @@ import { toast } from "react-toastify";
 import { addToCartApi } from "../../../api/cartApi";
 import {
   addToWishlistApi,
-  fetchWishlistApi,
   removeFromWishlistApi,
 } from "../../../api/wishlistApi";
-import { isNewArrival } from "../../../utils/productHelpers";
+import { capitalizeText, getProductThumbnail, isNewArrival } from "../../../utils/productHelpers";
+import { getWishlistIdSet, invalidateWishlistIdsCache } from "../../../utils/wishlistCache";
+import { formatCurrency } from "../../../utils/formatCurrency";
 
 export default function ProductCard({ product, token: propToken, onCartUpdate }) {
   const navigate = useNavigate();
@@ -16,11 +17,17 @@ export default function ProductCard({ product, token: propToken, onCartUpdate })
   const [isWishlisted, setIsWishlisted] = useState(false);
 
   useEffect(() => {
-    if (!token) return;
-    fetchWishlistApi(token).then((data) => {
-      const exists = data.items?.some((item) => item.product._id === product._id);
-      setIsWishlisted(Boolean(exists));
+    if (!token) {
+      setIsWishlisted(false);
+      return;
+    }
+    let cancelled = false;
+    getWishlistIdSet(token).then((ids) => {
+      if (!cancelled) setIsWishlisted(ids.has(String(product._id)));
     });
+    return () => {
+      cancelled = true;
+    };
   }, [product._id, token]);
 
   const discount = product.oldPrice
@@ -29,11 +36,19 @@ export default function ProductCard({ product, token: propToken, onCartUpdate })
   const showNewTag = isNewArrival(product);
   const rating = Math.round(Number(product.rating || 0));
   const reviewCount = product.ratingCount ?? 0;
-  const image = product.images?.[0];
+  const image = getProductThumbnail(product);
 
   const handleAddToCart = async (e) => {
     e.stopPropagation();
     if (!token) return toast.error("You must be logged in to add to cart");
+    const hasVariants =
+      (Array.isArray(product.sizes) && product.sizes.length > 0) ||
+      (Array.isArray(product.colors) && product.colors.length > 0);
+    if (hasVariants) {
+      toast.info("Choose size/color on the product page");
+      navigate(`/products/${product._id}`);
+      return;
+    }
     try {
       const updatedCart = await addToCartApi(product._id, 1, token);
       if (updatedCart?.message) toast.info(updatedCart.message);
@@ -50,6 +65,14 @@ export default function ProductCard({ product, token: propToken, onCartUpdate })
   const handleBuyNow = (e) => {
     e.stopPropagation();
     if (!token) return toast.error("You must be logged in to checkout");
+    const hasVariants =
+      (Array.isArray(product.sizes) && product.sizes.length > 0) ||
+      (Array.isArray(product.colors) && product.colors.length > 0);
+    if (hasVariants) {
+      toast.info("Choose size/color on the product page");
+      navigate(`/products/${product._id}`);
+      return;
+    }
     navigate("/checkout", {
       state: {
         products: [
@@ -78,6 +101,7 @@ export default function ProductCard({ product, token: propToken, onCartUpdate })
         await addToWishlistApi(product._id, token);
         setIsWishlisted(true);
       }
+      invalidateWishlistIdsCache();
     } catch (err) {
       console.error("Wishlist error:", err);
     }
@@ -88,7 +112,7 @@ export default function ProductCard({ product, token: propToken, onCartUpdate })
       onClick={() => navigate(`/products/${product._id}`)}
       className="group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-[1.75rem] border border-[var(--border)] bg-[var(--bg-card)] transition-all duration-300 hover:-translate-y-1.5 hover:border-[var(--color-primary)]/35 hover:shadow-[0_28px_50px_-32px_var(--shadow)]"
     >
-      <div className="relative h-36 overflow-hidden bg-[var(--bg-muted)] sm:h-40">
+      <div className="relative h-56 shrink-0 overflow-hidden bg-[var(--bg-muted)] sm:h-64">
         <div className="absolute left-3 top-3 z-10 flex flex-col gap-1.5">
           {showNewTag && (
             <span className="w-fit rounded-lg bg-[var(--text-primary)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[var(--bg-main)]">
@@ -113,23 +137,23 @@ export default function ProductCard({ product, token: propToken, onCartUpdate })
 
         <img
           src={image}
-          alt={product.name}
+          alt={capitalizeText(product.name)}
           className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
         />
       </div>
 
       <div className="flex flex-1 flex-col px-4 pb-4 pt-3.5">
         <h3 className="line-clamp-2 text-sm font-bold leading-snug text-[var(--text-primary)] sm:text-[15px]">
-          {product.name}
+          {capitalizeText(product.name)}
         </h3>
 
         <div className="mt-2 flex items-baseline gap-2">
           <span className="text-lg font-extrabold text-[var(--color-primary)]">
-            Rs. {product.price}
+            {formatCurrency(product.price)}
           </span>
           {product.oldPrice ? (
             <span className="text-xs text-[var(--text-muted)] line-through">
-              Rs. {product.oldPrice}
+              {formatCurrency(product.oldPrice)}
             </span>
           ) : null}
         </div>

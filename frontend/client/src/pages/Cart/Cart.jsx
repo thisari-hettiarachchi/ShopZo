@@ -8,6 +8,9 @@ import {
   clearCartApi,
 } from "../../api/cartApi";
 import { useNavigate } from "react-router-dom";
+import { capitalizeText, getProductThumbnail } from "../../utils/productHelpers";
+import { formatVariantLabel } from "../../utils/productVariants";
+import { formatCurrency } from "../../utils/formatCurrency";
 
 export default function Cart() {
   const token = localStorage.getItem("token");
@@ -219,7 +222,7 @@ export default function Cart() {
                     <input type="checkbox" className="w-4 h-4 rounded accent-[var(--color-primary)] cursor-pointer" defaultChecked />
                     <ShoppingBag className="w-5 h-5 text-[var(--color-primary)]" />
                     <span className="text-sm font-bold uppercase tracking-wide text-[var(--text-primary)]">
-                      {vendor.name}
+                      {capitalizeText(vendor.name)}
                     </span>
                   </div>
 
@@ -231,22 +234,34 @@ export default function Cart() {
                         className="flex gap-4 border-b border-[var(--border)] pb-4 last:border-0 last:pb-0"
                       >
                         <img
-                          src={item.product.images?.[0] || item.product.image || "/placeholder.png"} 
-                          alt={item.product.name || "Product"}
+                          src={getProductThumbnail(item.product) || "/placeholder.png"} 
+                          alt={capitalizeText(item.product.name) || "Product"}
                           className="w-24 h-24 rounded-lg border border-[var(--border)] bg-[var(--bg-muted)] object-contain"
                         />
 
                         <div className="flex-1 flex flex-col justify-between">
                           <div>
                             <h3 className="font-semibold text-[var(--text-primary)] leading-tight">
-                              {item.product.name}
+                              {capitalizeText(item.product.name)}
                             </h3>
+                            {formatVariantLabel(item) && (
+                              <div className="mt-1 flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+                                {item.selectedColor?.hex && (
+                                  <span
+                                    className="inline-block h-3.5 w-3.5 rounded-full border border-[var(--border)]"
+                                    style={{ backgroundColor: item.selectedColor.hex }}
+                                    title={item.selectedColor.name}
+                                  />
+                                )}
+                                <span>{formatVariantLabel(item)}</span>
+                              </div>
+                            )}
                             <p className="mt-1 line-clamp-1 text-xs text-[var(--text-muted)]">{item.product.description}</p>
                           </div>
 
                           <div className="flex items-end justify-between mt-3">
                             <p className="font-bold text-lg text-[var(--color-primary)]">
-                              Rs. {item.price}
+                              {formatCurrency(item.price)}
                             </p>
 
                             {/* Actions */}
@@ -296,7 +311,7 @@ export default function Cart() {
 
               <div className="flex justify-between text-sm text-[var(--text-secondary)]">
                 <span>Subtotal</span>
-                <span>Rs. {subtotal}</span>
+                <span>{formatCurrency(subtotal)}</span>
               </div>
 
               <div className="flex justify-between text-sm text-[var(--text-secondary)]">
@@ -309,7 +324,7 @@ export default function Cart() {
               <div className="flex justify-between text-lg font-bold text-[var(--text-primary)]">
                 <span>Total</span>
                 <span className="text-[var(--color-primary)]">
-                  Rs. {subtotal}
+                  {formatCurrency(subtotal)}
                 </span>
               </div>
 

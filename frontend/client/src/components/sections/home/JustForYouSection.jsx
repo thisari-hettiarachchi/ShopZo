@@ -1,11 +1,8 @@
 import { useState } from "react";
-import { motion } from "framer-motion";
 import { ChevronRight } from "lucide-react";
 import ProductCard from "../product/ProductCard";
-import ScrollReveal, { scrollViewport } from "../../shared/ScrollReveal";
 
 const PAGE_SIZE = 8;
-const stagger = (index, base = 0.04) => ({ delay: Math.min(index * base, 0.4) });
 
 export default function JustForYouSection({ products }) {
   const items = Array.isArray(products) ? products : [];
@@ -17,9 +14,9 @@ export default function JustForYouSection({ products }) {
   const hasMore = visibleCount < items.length;
 
   return (
-    <section className="bg-[var(--bg-main)] px-4 py-20">
-      <div className="mx-auto max-w-7xl">
-        <ScrollReveal className="mb-14 flex flex-col items-center text-center" y={20}>
+    <section className="bg-[var(--bg-main)] px-3 py-20">
+      <div className="mx-auto max-w-screen-2xl">
+        <div className="mb-14 flex flex-col items-center text-center">
           <span className="section-eyebrow mb-3">Personalized</span>
           <div className="flex w-full max-w-2xl items-center gap-5">
             <div className="h-px flex-1 bg-gradient-to-r from-transparent to-[var(--color-primary)] opacity-40" />
@@ -31,20 +28,16 @@ export default function JustForYouSection({ products }) {
           <p className="mt-3 text-sm font-light text-[var(--text-muted)]">
             Curated picks based on your taste
           </p>
-        </ScrollReveal>
+        </div>
 
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
           {visibleItems.map((product, index) => (
-            <motion.div
+            <div
               key={product._id || index}
-              initial={{ opacity: 0, y: 22 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={scrollViewport}
-              transition={{ ...stagger(index % PAGE_SIZE), duration: 0.4 }}
               className="h-full"
             >
               <ProductCard product={product} />
-            </motion.div>
+            </div>
           ))}
         </div>
 

@@ -71,8 +71,8 @@ const buildOrderFlags = (order, userOrderTotals = new Map()) => {
 const buildAdminInsights = async () => {
 	const [orders, vendors, products, customerCount, vendorCount] = await Promise.all([
 		populateOrderRelations(Order.find({}).sort({ createdAt: -1 }).limit(300)),
-		Vendor.find({}).sort({ createdAt: -1 }).limit(200),
-		Product.find({}).sort({ createdAt: -1 }).limit(500),
+		Vendor.find({}).select("storeName email accountStatus isApproved approvalRequest createdAt").sort({ createdAt: -1 }).limit(200).lean(),
+		Product.find({}).select("_id").sort({ createdAt: -1 }).limit(500).lean(),
 		User.countDocuments({}),
 		Vendor.countDocuments({}),
 	]);
@@ -138,7 +138,7 @@ const buildAdminInsights = async () => {
 			id: `order-${order._id}`,
 			type: "order",
 			title: `New order #${String(order._id).slice(-6).toUpperCase()}`,
-			description: `${order.user?.name || "Unknown customer"} placed an order worth $${toNumber(order.total).toFixed(2)}`,
+			description: `${order.user?.name || "Unknown customer"} placed an order worth LKR ${toNumber(order.total).toFixed(2)}`,
 			severity: "info",
 			createdAt: order.createdAt,
 		})),

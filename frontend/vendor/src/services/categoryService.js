@@ -1,4 +1,4 @@
-import axios from "axios";
+import axios from "./cachedApi";
 import {
   ADMIN_API_BASE_URL,
   CLIENT_API_BASE_URL,
@@ -13,7 +13,9 @@ const normalizeCategories = (data) => {
 };
 
 const fetchFrom = async (url) => {
-  const res = await axios.get(url);
+  // Categories can be added or renamed from the admin app. Don't let a cached
+  // empty (or outdated) list prevent vendors from changing a product category.
+  const res = await axios.get(url, { cache: false });
   return normalizeCategories(res.data);
 };
 

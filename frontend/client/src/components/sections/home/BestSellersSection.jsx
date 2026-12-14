@@ -1,20 +1,21 @@
 import { useState } from "react";
-import { motion } from "framer-motion";
 import { ArrowRight, Heart, ShoppingCart, Star } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import { addToCartApi } from "../../../api/cartApi";
 import { addToWishlistApi, removeFromWishlistApi } from "../../../api/wishlistApi";
-import ScrollReveal, { scrollViewport } from "../../shared/ScrollReveal";
-import { filterBestSellers } from "../../../utils/productHelpers";
+import { capitalizeText, filterBestSellers, getProductThumbnail } from "../../../utils/productHelpers";
+import { invalidateWishlistIdsCache } from "../../../utils/wishlistCache";
+import { formatCurrency } from "../../../utils/formatCurrency";
 
-function BestSellerCard({ product, index }) {
+function BestSellerCard({ product }) {
   const navigate = useNavigate();
   const token = localStorage.getItem("token");
   const [wishlisted, setWishlisted] = useState(false);
 
   const rating = Math.round(Number(product.rating || 0));
   const reviewCount = product.ratingCount ?? product.reviews?.length ?? 0;
+  const thumbnail = getProductThumbnail(product);
   const description =
     product.description?.trim() ||
     "A customer favorite with standout quality and everyday value.";
@@ -22,6 +23,14 @@ function BestSellerCard({ product, index }) {
   const handleAddToCart = async (e) => {
     e.stopPropagation();
     if (!token) return toast.error("You must be logged in to add to cart");
+    const hasVariants =
+      (Array.isArray(product.sizes) && product.sizes.length > 0) ||
+      (Array.isArray(product.colors) && product.colors.length > 0);
+    if (hasVariants) {
+      toast.info("Choose size/color on the product page");
+      navigate(`/products/${product._id}`);
+      return;
+    }
     try {
       const updatedCart = await addToCartApi(product._id, 1, token);
       if (updatedCart?.message) toast.info(updatedCart.message);
@@ -45,17 +54,14 @@ function BestSellerCard({ product, index }) {
         await addToWishlistApi(product._id, token);
         setWishlisted(true);
       }
+      invalidateWishlistIdsCache();
     } catch (err) {
       console.error(err);
     }
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 22 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={scrollViewport}
-      transition={{ delay: index * 0.08, duration: 0.45 }}
+    <div
       onClick={() => navigate(`/products/${product._id}`)}
       className="group relative flex cursor-pointer overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] shadow-[0_16px_40px_-28px_var(--shadow)] transition hover:-translate-y-1 hover:border-[var(--color-primary)]/30 hover:shadow-[0_24px_48px_-24px_var(--shadow)]"
     >
@@ -72,8 +78,8 @@ function BestSellerCard({ product, index }) {
 
       <div className="relative w-[42%] shrink-0 self-stretch overflow-hidden bg-[var(--bg-muted)] sm:w-[38%]">
         <img
-          src={product.images?.[0]}
-          alt={product.name}
+          src={thumbnail}
+          alt={capitalizeText(product.name)}
           className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105"
         />
       </div>
@@ -81,15 +87,15 @@ function BestSellerCard({ product, index }) {
       <div className="flex min-w-0 flex-1 flex-col justify-between gap-3 p-4 sm:p-5">
         <div>
           <h3 className="truncate text-base font-bold text-[var(--text-primary)] sm:text-lg">
-            {product.name}
+            {capitalizeText(product.name)}
           </h3>
           <div className="mt-1.5 flex items-center gap-2">
             <span className="text-lg font-extrabold text-[var(--color-primary)]">
-              Rs. {product.price}
+              {formatCurrency(product.price)}
             </span>
             {product.oldPrice && (
               <span className="text-sm text-[var(--text-muted)] line-through">
-                Rs. {product.oldPrice}
+                {formatCurrency(product.oldPrice)}
               </span>
             )}
           </div>
@@ -120,7 +126,7 @@ function BestSellerCard({ product, index }) {
           Add to Cart
         </button>
       </div>
-    </motion.div>
+    </div>
   );
 }
 
@@ -130,9 +136,9 @@ export default function BestSellersSection({ products }) {
   if (items.length === 0) return null;
 
   return (
-    <section className="bg-[var(--bg-card)] px-4 py-16">
-      <div className="mx-auto max-w-7xl">
-        <ScrollReveal className="mb-14 flex items-end justify-between gap-4" y={20}>
+    <section className="bg-[var(--bg-card)] px-3 py-16">
+      <div className="mx-auto max-w-screen-2xl">
+        <div className="mb-14 flex items-end justify-between gap-4">
           <div className="relative">
             <span className="section-eyebrow relative mb-3 block">Top picks</span>
             <h2 className="display-font relative mt-4 text-[2.6rem] font-black leading-[1.0] tracking-tight text-[var(--text-primary)] md:text-[3.4rem] lg:text-[4rem]">
@@ -145,11 +151,11 @@ export default function BestSellersSection({ products }) {
           >
             View All Best Sellers <ArrowRight size={13} />
           </Link>
-        </ScrollReveal>
+        </div>
 
         <div className="grid gap-5 lg:grid-cols-3">
           {items.map((product, index) => (
-            <BestSellerCard key={product._id || index} product={product} index={index} />
+            <BestSellerCard key={product._id || index} product={product} />
           ))}
         </div>
       </div>

@@ -1,4 +1,4 @@
-import axios from "axios";
+import axios from "./cachedApi";
 import { getVendorToken } from "../utils/authStorage";
 import { VENDOR_API_BASE_URL } from "./base";
 

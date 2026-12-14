@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Loader, ArrowLeft } from "lucide-react";
 import { getProductById } from "../services/productService";
+import { getProductThumbnail } from "../utils/productThumbnail";
+import { formatCurrency } from "../utils/formatCurrency";
 
 const getStockStatus = (stock) => {
   if (stock <= 0) return "Out of Stock";
@@ -64,7 +66,7 @@ export default function ProductDetailsPage() {
       <div className="bg-[var(--bg-card)] rounded-3xl shadow-lg border border-[var(--border)] overflow-hidden">
         <div className="aspect-video bg-[var(--bg-muted)] flex items-center justify-center overflow-hidden">
           <img
-            src={product.images?.[0] || "https://via.placeholder.com/300x200"}
+            src={getProductThumbnail(product) || "https://via.placeholder.com/300x200"}
             alt={product.name}
             className="w-full h-full object-cover"
           />
@@ -73,7 +75,7 @@ export default function ProductDetailsPage() {
           <h2 className="text-3xl font-extrabold mb-4 text-[var(--color-primary)]">{product.name}</h2>
           <p className="mb-4 text-[var(--text-secondary)] text-lg">{product.description}</p>
           <div className="flex flex-wrap gap-6 mb-4">
-            <span className="text-2xl font-bold text-[var(--color-primary)]">${product.price}</span>
+            <span className="text-2xl font-bold text-[var(--color-primary)]">{formatCurrency(product.price)}</span>
             <span className="text-base text-[var(--text-secondary)]">Stock: {product.stock}</span>
             <span className="text-base text-[var(--text-secondary)]">Status: {getStockStatus(product.stock || 0)}</span>
           </div>

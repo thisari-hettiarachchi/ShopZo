@@ -1,4 +1,5 @@
 import { useParams, useNavigate, Link, useSearchParams } from "react-router-dom";
+import { formatCurrency } from "../../utils/formatCurrency";
 import { useEffect, useState, useRef } from "react";
 import { toast } from "react-toastify";
 import {
@@ -15,6 +16,8 @@ import {
   ZoomIn,
   ZoomOut,
   Maximize2,
+  Plus,
+  X,
 } from "lucide-react";
 import {
   fetchProductById,
@@ -31,6 +34,8 @@ import {
   fetchWishlistApi,
 } from "../../api/wishlistApi";
 import SimilarProductsSection from "../../components/sections/product/SimilarProductsSection";
+import { formatVariantLabel, normalizeColors, getImagesForColor, toCartColor } from "../../utils/productVariants";
+import { capitalizeText } from "../../utils/productHelpers";
 
 if (typeof document !== "undefined" && !document.getElementById("shopzo-fonts")) {
   const link = document.createElement("link");
@@ -66,6 +71,8 @@ export default function ProductDetails() {
 
   const [product, setProduct] = useState(null);
   const [quantity, setQuantity] = useState(1);
+  const [selectedSize, setSelectedSize] = useState("");
+  const [selectedColor, setSelectedColor] = useState(null);
   const [activeImage, setActiveImage] = useState(0);
   const [zoom, setZoom] = useState(MIN_ZOOM);
   const [zoomOrigin, setZoomOrigin] = useState({ x: 50, y: 50 });
@@ -75,6 +82,8 @@ export default function ProductDetails() {
   const [canReview, setCanReview] = useState(false);
   const [similarProducts, setSimilarProducts] = useState([]);
   const [reviewForm, setReviewForm] = useState({ rating: 5, title: "", comment: "" });
+  const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
+  const [isSubmittingReview, setIsSubmittingReview] = useState(false);
   const [chatInput, setChatInput] = useState("");
   const [chatMessages, setChatMessages] = useState([]);
   const chatInputRef = useRef(null);
@@ -91,6 +100,8 @@ export default function ProductDetails() {
 
   useEffect(() => {
     setQuantity(1);
+    setSelectedSize("");
+    setSelectedColor(null);
     setActiveImage(0);
     resetZoom();
     setCanReview(false);
@@ -98,6 +109,10 @@ export default function ProductDetails() {
 
     fetchProductById(id).then((data) => {
       setProduct(data);
+      const colors = normalizeColors(data?.colors);
+      const sizes = Array.isArray(data?.sizes) ? data.sizes : [];
+      setSelectedColor(colors[0] || null);
+      setSelectedSize(sizes[0] || "");
     });
     fetchProductReviews(id).then((data) => setReviews(Array.isArray(data) ? data : []));
   }, [id]);
@@ -122,12 +137,13 @@ export default function ProductDetails() {
 
     const timer = setTimeout(() => {
       reviewsSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-      const titleInput = reviewsSectionRef.current?.querySelector('input[placeholder="Review title"]');
-      titleInput?.focus?.();
+      if (token && canReview) {
+        setIsReviewModalOpen(true);
+      }
     }, 250);
 
     return () => clearTimeout(timer);
-  }, [product, searchParams]);
+  }, [product, searchParams, token, canReview]);
 
   useEffect(() => {
     if (!product?.category) return;
@@ -167,11 +183,7 @@ export default function ProductDetails() {
     });
   }, [product, token]);
 
-  const images = Array.isArray(product?.images)
-    ? product.images.filter(Boolean)
-    : product?.images
-      ? [product.images]
-      : [];
+  const images = getImagesForColor(product, selectedColor);
   const mainImage = images[activeImage] || images[0] || "";
 
   const handleWishlistClick = async () => {
@@ -190,13 +202,49 @@ export default function ProductDetails() {
     }
   };
 
+  const availableSizes = Array.isArray(product?.sizes) ? product.sizes : [];
+  const availableColors = normalizeColors(product?.colors);
+
+  const selectColor = (color) => {
+    const same =
+      selectedColor?.hex?.toLowerCase() === String(color?.hex || "").toLowerCase();
+    if (same) {
+      // Click again → back to default product images
+      setSelectedColor(null);
+    } else {
+      const full =
+        availableColors.find(
+          (item) => item.hex.toLowerCase() === String(color?.hex || "").toLowerCase()
+        ) || color;
+      setSelectedColor(full);
+    }
+    setActiveImage(0);
+    resetZoom();
+  };
+
+  const ensureVariantSelection = () => {
+    if (availableSizes.length > 0 && !selectedSize) {
+      toast.error("Please select a size");
+      return false;
+    }
+    if (availableColors.length > 0 && !selectedColor) {
+      toast.error("Please select a color");
+      return false;
+    }
+    return true;
+  };
+
   const handleAddToCart = async () => {
     if (!token) return toast.error("You must be logged in to add to cart");
+    if (!ensureVariantSelection()) return;
 
     try {
-      const updatedCart = await addToCartApi(product._id, quantity, token);
+      const updatedCart = await addToCartApi(product._id, quantity, token, {
+        selectedSize,
+        selectedColor: toCartColor(selectedColor),
+      });
 
-      if (updatedCart?.message) {
+      if (updatedCart?.message && !updatedCart?.items) {
         toast.info(updatedCart.message);
       } else {
         toast.success("Added to cart!");
@@ -208,23 +256,55 @@ export default function ProductDetails() {
     }
   };
 
+  const openReviewModal = () => {
+    if (!token) {
+      toast.error("Login to submit a review");
+      return;
+    }
+    if (!canReview) {
+      toast.error("Only customers who purchased this product can submit a review");
+      return;
+    }
+    setIsReviewModalOpen(true);
+  };
+
+  const closeReviewModal = () => {
+    if (isSubmittingReview) return;
+    setIsReviewModalOpen(false);
+  };
+
   const handleSubmitReview = async (e) => {
     e.preventDefault();
     if (!token) return toast.error("Login to submit a review");
     if (!canReview) {
       return toast.error("Only customers who purchased this product can submit a review");
     }
+    if (!reviewForm.title.trim() && !reviewForm.comment.trim()) {
+      return toast.error("Please add a title or comment for your review");
+    }
 
-    const created = await postProductReview(product._id, reviewForm);
-    if (created?.message && !created?._id) return toast.error(created.message);
+    setIsSubmittingReview(true);
+    try {
+      const created = await postProductReview(product._id, reviewForm);
+      if (created?.message && !created?._id) {
+        toast.error(created.message);
+        return;
+      }
 
-    toast.success("Thanks for your review!");
-    const latest = await fetchProductReviews(product._id);
-    setReviews(Array.isArray(latest) ? latest : []);
-    setReviewForm({ rating: 5, title: "", comment: "" });
+      toast.success("Thanks for your review!");
+      const latest = await fetchProductReviews(product._id);
+      setReviews(Array.isArray(latest) ? latest : []);
+      setReviewForm({ rating: 5, title: "", comment: "" });
+      setIsReviewModalOpen(false);
 
-    const refreshed = await fetchProductById(product._id);
-    if (refreshed?._id) setProduct(refreshed);
+      const refreshed = await fetchProductById(product._id);
+      if (refreshed?._id) setProduct(refreshed);
+      setCanReview(false);
+    } catch (error) {
+      toast.error(error?.message || "Failed to submit review");
+    } finally {
+      setIsSubmittingReview(false);
+    }
   };
 
   const handleSendChat = async () => {
@@ -253,6 +333,7 @@ export default function ProductDetails() {
 
   const handleBuyNow = () => {
     if (!token) return toast.error("You must be logged in to checkout");
+    if (!ensureVariantSelection()) return;
     navigate("/checkout", {
       state: {
         products: [
@@ -263,6 +344,8 @@ export default function ProductDetails() {
             image: mainImage,
             quantity: quantity,
             vendor: product.vendor,
+            selectedSize,
+            selectedColor: toCartColor(selectedColor),
           },
         ],
         quantity: quantity,
@@ -315,11 +398,20 @@ export default function ProductDetails() {
     });
   };
 
+  useEffect(() => {
+    const area = zoomAreaRef.current;
+    if (!area || !mainImage) return;
+
+    // React's wheel listener is passive, so cancel page scrolling natively.
+    const preventScroll = (event) => event.preventDefault();
+    area.addEventListener("wheel", preventScroll, { passive: false });
+    return () => area.removeEventListener("wheel", preventScroll);
+  }, [mainImage]);
+
   const handleZoomWheel = (e) => {
     if (!mainImage) return;
-    e.preventDefault();
     if (e.deltaY < 0) zoomIn(e.clientX, e.clientY);
-    else zoomOut();
+    else if (e.deltaY > 0) zoomOut();
   };
 
   const handleZoomDoubleClick = (e) => {
@@ -360,7 +452,16 @@ export default function ProductDetails() {
     return <p className="py-10 text-center text-[var(--text-secondary)]">Loading...</p>;
   }
 
-  const reviewDisabled = !token || !canReview;
+  const ratingCount = Number(product.ratingCount ?? reviews.length ?? 0);
+  const averageRating =
+    Number(product.rating) ||
+    (reviews.length
+      ? reviews.reduce((sum, review) => sum + Number(review.rating || 0), 0) / reviews.length
+      : 0);
+  const ratingBreakdown = [1, 2, 3, 4, 5].reduce((acc, stars) => {
+    acc[stars] = reviews.filter((review) => Number(review.rating) === stars).length;
+    return acc;
+  }, {});
 
   return (
     <div className="shopzo-root min-h-screen bg-[var(--bg-main)]">
@@ -507,7 +608,7 @@ export default function ProductDetails() {
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-6">
             <div className="flex items-start justify-between gap-4">
               <h1 className="text-2xl font-bold leading-tight text-[var(--text-primary)]">
-                {product.name}
+                {capitalizeText(product.name)}
               </h1>
               <button
                 onClick={handleWishlistClick}
@@ -528,15 +629,18 @@ export default function ProductDetails() {
                 <Star
                   key={i}
                   className={`h-5 w-5 ${
-                    i < Math.round(product.rating || 0)
+                    i < Math.round(averageRating || 0)
                       ? "fill-[var(--color-primary)] text-[var(--color-primary)]"
                       : "text-gray-300"
                   }`}
                 />
               ))}
-              <span className="ml-2 text-sm text-[var(--text-secondary)]">
-                ({product.ratingCount ?? reviews.length ?? 0} Ratings)
-              </span>
+              <a
+                href="#reviews"
+                className="ml-2 text-sm text-[var(--text-secondary)] transition hover:text-[var(--color-primary)] hover:underline"
+              >
+                ({ratingCount} Ratings)
+              </a>
               <span className="mx-2 text-[var(--border)]">|</span>
               <Link
                 to={`/products?category=${encodeURIComponent(product.category || "")}`}
@@ -548,14 +652,97 @@ export default function ProductDetails() {
 
             <div className="my-6">
               <p className="text-3xl font-bold text-[var(--color-primary)]">
-                Rs. {product.price}
+                {formatCurrency(product.price)}
               </p>
               {product.oldPrice && (
                 <p className="mt-1 text-sm text-gray-400 line-through">
-                  Rs. {product.oldPrice}
+                  {formatCurrency(product.oldPrice)}
                 </p>
               )}
             </div>
+
+            {availableColors.length > 0 && (
+              <div className="mb-6">
+                <p className="mb-2 text-sm font-medium text-[var(--text-secondary)]">
+                  Color{selectedColor ? `: ${capitalizeText(selectedColor.name)}` : " (default photos)"}
+                </p>
+                <div className="flex flex-wrap gap-2.5">
+                  {availableColors.map((color) => {
+                    const active =
+                      selectedColor?.hex?.toLowerCase() === color.hex.toLowerCase();
+                    const thumb = color.images?.[0];
+                    const hasColorPhotos = Array.isArray(color.images) && color.images.length > 0;
+                    return (
+                      <button
+                        key={`${color.name}-${color.hex}`}
+                        type="button"
+                        title={
+                          hasColorPhotos
+                            ? `${color.name} photos`
+                            : `${color.name} (uses default photos)`
+                        }
+                        onClick={() => selectColor(color)}
+                        className={`relative h-9 w-9 overflow-hidden rounded-full border-2 transition ${
+                          active
+                            ? "border-[var(--color-primary)] ring-2 ring-[var(--color-primary)]/35"
+                            : "border-[var(--border)] hover:border-[var(--color-primary)]/40"
+                        }`}
+                        style={
+                          thumb
+                            ? {
+                                backgroundImage: `url(${thumb})`,
+                                backgroundSize: "cover",
+                                backgroundPosition: "center",
+                              }
+                            : { backgroundColor: color.hex }
+                        }
+                        aria-label={color.name}
+                        aria-pressed={active}
+                      >
+                        {active && (
+                          <span
+                            className={`absolute inset-0 flex items-center justify-center text-xs font-bold ${
+                              !thumb &&
+                              (color.hex.toLowerCase() === "#ffffff" ||
+                                color.hex.toLowerCase() === "#d6c3a5")
+                                ? "text-gray-800"
+                                : "text-white"
+                            } ${thumb ? "bg-black/25" : ""}`}
+                          >
+                            ✓
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {availableSizes.length > 0 && (
+              <div className="mb-6">
+                <p className="mb-2 text-sm font-medium text-[var(--text-secondary)]">Size</p>
+                <div className="flex flex-wrap gap-2">
+                  {availableSizes.map((size) => {
+                    const active = selectedSize === size;
+                    return (
+                      <button
+                        key={size}
+                        type="button"
+                        onClick={() => setSelectedSize(size)}
+                        className={`min-w-11 rounded-xl border px-3 py-2 text-sm font-semibold transition ${
+                          active
+                            ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-white"
+                            : "border-[var(--border)] bg-[var(--bg-main)] text-[var(--text-primary)] hover:border-[var(--color-primary)]/50"
+                        }`}
+                      >
+                        {size}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <div className="mb-8 flex items-center gap-4">
               <span className="text-sm font-medium text-[var(--text-secondary)]">
@@ -596,116 +783,6 @@ export default function ProductDetails() {
                 Add to Cart
               </button>
             </div>
-
-            <div className="mt-8 border-t border-[var(--border)] pt-6">
-              <h3 className="mb-3 font-semibold">Product Description</h3>
-              <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-                {product.description}
-              </p>
-            </div>
-
-            <div
-              id="reviews"
-              ref={reviewsSectionRef}
-              className="mt-8 scroll-mt-24 border-t border-[var(--border)] pt-6"
-            >
-              <h3 className="mb-3 font-semibold">Ratings & Reviews</h3>
-
-              <form
-                onSubmit={handleSubmitReview}
-                className="mb-5 grid grid-cols-1 gap-2 md:grid-cols-4"
-              >
-                <select
-                  value={reviewForm.rating}
-                  disabled={reviewDisabled}
-                  onChange={(e) =>
-                    setReviewForm((prev) => ({ ...prev, rating: Number(e.target.value) }))
-                  }
-                  className="rounded-lg border border-[var(--border)] bg-[var(--bg-main)] px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {[5, 4, 3, 2, 1].map((r) => (
-                    <option key={r} value={r}>
-                      {r} Stars
-                    </option>
-                  ))}
-                </select>
-                <input
-                  value={reviewForm.title}
-                  disabled={reviewDisabled}
-                  onChange={(e) =>
-                    setReviewForm((prev) => ({ ...prev, title: e.target.value }))
-                  }
-                  placeholder="Review title"
-                  className="rounded-lg border border-[var(--border)] bg-[var(--bg-main)] px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-60"
-                />
-                <input
-                  value={reviewForm.comment}
-                  disabled={reviewDisabled}
-                  onChange={(e) =>
-                    setReviewForm((prev) => ({ ...prev, comment: e.target.value }))
-                  }
-                  placeholder="Your feedback"
-                  className="rounded-lg border border-[var(--border)] bg-[var(--bg-main)] px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-60 md:col-span-2"
-                />
-                <button
-                  type="submit"
-                  disabled={reviewDisabled}
-                  className="rounded-lg bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-45 md:col-span-4"
-                >
-                  Submit Review
-                </button>
-                <p className="text-xs text-[var(--text-secondary)] md:col-span-4">
-                  {!token
-                    ? "Login and purchase this product to leave a review."
-                    : canReview
-                      ? "You purchased this item — share your experience."
-                      : "Purchase this product to unlock reviews."}
-                </p>
-              </form>
-
-              <div className="space-y-3">
-                {reviews.map((review) => (
-                  <div
-                    key={review._id}
-                    className="rounded-xl border border-[var(--border)] p-3"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-semibold">
-                        {review.user?.name || "Customer"}
-                      </p>
-                      <p className="text-xs text-[var(--text-secondary)]">
-                        {review.verifiedBuyer ? "Verified Buyer" : "Buyer"}
-                      </p>
-                    </div>
-                    <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                      {"★".repeat(review.rating)}
-                      {"☆".repeat(Math.max(0, 5 - review.rating))}
-                    </p>
-                    {review.title && (
-                      <p className="mt-1 text-sm font-semibold">{review.title}</p>
-                    )}
-                    {review.comment && (
-                      <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                        {review.comment}
-                      </p>
-                    )}
-                    {review.reply?.text && (
-                      <div className="mt-2 rounded-lg border border-[var(--border)] bg-[var(--bg-main)] p-2.5">
-                        <p className="text-xs font-semibold text-[var(--color-primary)]">
-                          Seller response
-                        </p>
-                        <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                          {review.reply.text}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                ))}
-                {reviews.length === 0 && (
-                  <p className="text-sm text-[var(--text-secondary)]">No reviews yet.</p>
-                )}
-              </div>
-            </div>
           </div>
 
           {/* -------- Delivery & Vendor -------- */}
@@ -724,7 +801,7 @@ export default function ProductDetails() {
                     <p className="text-sm font-medium">Standard Delivery</p>
                     <p className="text-xs text-gray-500">3 - 5 working days</p>
                   </div>
-                  <span className="ml-auto text-sm font-bold">Rs. 286</span>
+                  <span className="ml-auto text-sm font-bold">{formatCurrency(286)}</span>
                 </div>
 
                 <div className="flex gap-3 border-t border-gray-100 pt-3">
@@ -760,10 +837,18 @@ export default function ProductDetails() {
 
               <div className="mb-4 flex items-center gap-3">
                 <Store className="text-[var(--color-primary)]" size={32} />
-                <div>
-                  <p className="font-bold text-[var(--text-primary)]">
-                    {product.vendor?.storeName || product.vendor?.name || "Vendor"}
-                  </p>
+                <div className="min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const vendorId = product.vendor?._id || product.vendor?.id;
+                      if (!vendorId) return toast.error("Vendor profile unavailable");
+                      navigate(`/vendors/${vendorId}`);
+                    }}
+                    className="text-left font-bold text-[var(--text-primary)] transition hover:text-[var(--color-primary)]"
+                  >
+                    {capitalizeText(product.vendor?.storeName || product.vendor?.name || "Vendor")}
+                  </button>
                   <div className="mt-1 flex items-center gap-1 text-xs text-gray-500">
                     <Star size={12} className="fill-amber-400 text-amber-400" />
                     <span className="font-semibold text-gray-700">
@@ -771,6 +856,17 @@ export default function ProductDetails() {
                     </span>
                     <span>({product.ratingCount ?? 0} reviews)</span>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const vendorId = product.vendor?._id || product.vendor?.id;
+                      if (!vendorId) return toast.error("Vendor profile unavailable");
+                      navigate(`/vendors/${vendorId}`);
+                    }}
+                    className="mt-2 text-xs font-semibold text-[var(--color-primary)] hover:underline"
+                  >
+                    Visit store
+                  </button>
                 </div>
               </div>
 
@@ -806,7 +902,280 @@ export default function ProductDetails() {
             </div>
           </div>
         </div>
+
+        {/* -------- Product Description (separate section under product) -------- */}
+        <section id="description" className="mx-auto mt-10 max-w-7xl scroll-mt-24">
+          <div className="overflow-hidden rounded-[2rem] border border-[var(--border)] bg-[var(--bg-card)] shadow-[0_24px_60px_-40px_var(--shadow)]">
+            <div className="border-b border-[var(--border)] px-6 py-6 md:px-8">
+              <p className="section-eyebrow">About this item</p>
+              <h2 className="display-font mt-2 text-3xl font-bold tracking-tight text-[var(--text-primary)] md:text-4xl">
+                Product Description
+              </h2>
+              <p className="mt-2 max-w-2xl text-sm text-[var(--text-secondary)]">
+                Details shared by the seller about materials, fit, features, and how to use this product.
+              </p>
+            </div>
+
+            <div className="px-6 py-8 md:px-8">
+              {product.description?.trim() ? (
+                <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-main)] p-5 md:p-6">
+                  <p className="whitespace-pre-line text-sm leading-7 text-[var(--text-secondary)] md:text-[15px]">
+                    {product.description}
+                  </p>
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--bg-main)] px-5 py-10 text-center">
+                  <p className="font-semibold text-[var(--text-primary)]">No description yet</p>
+                  <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                    The seller hasn’t added a product description for this item.
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* -------- Ratings & Reviews (separate section under product) -------- */}
+        <section
+          id="reviews"
+          ref={reviewsSectionRef}
+          className="mx-auto mt-10 max-w-7xl scroll-mt-24"
+        >
+          <div className="overflow-hidden rounded-[2rem] border border-[var(--border)] bg-[var(--bg-card)] shadow-[0_24px_60px_-40px_var(--shadow)]">
+            <div className="border-b border-[var(--border)] px-6 py-6 md:px-8">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="min-w-0 flex-1">
+                  <p className="section-eyebrow">Customer feedback</p>
+                  <h2 className="display-font mt-2 text-3xl font-bold tracking-tight text-[var(--text-primary)] md:text-4xl">
+                    Ratings & Reviews
+                  </h2>
+                  <p className="mt-2 max-w-2xl text-sm text-[var(--text-secondary)]">
+                    See what buyers think about this product, and share your experience after purchase.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={openReviewModal}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[var(--color-primary)] to-[var(--color-secondary)] px-4 py-2.5 text-sm font-bold text-white shadow-[0_14px_28px_-16px_var(--shadow)] transition hover:opacity-90"
+                >
+                  <Plus size={16} />
+                  Review
+                </button>
+              </div>
+            </div>
+
+            <div className="grid gap-8 px-6 py-8 md:grid-cols-[260px_1fr] md:px-8">
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-main)] p-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--text-secondary)]">
+                  Overall rating
+                </p>
+                <p className="mt-3 text-5xl font-black tracking-tight text-[var(--text-primary)]">
+                  {Number(averageRating || 0).toFixed(1)}
+                </p>
+                <div className="mt-2 flex items-center gap-1">
+                  {[...Array(5)].map((_, i) => (
+                    <Star
+                      key={i}
+                      className={`h-4 w-4 ${
+                        i < Math.round(averageRating || 0)
+                          ? "fill-[var(--color-primary)] text-[var(--color-primary)]"
+                          : "text-gray-300"
+                      }`}
+                    />
+                  ))}
+                </div>
+                <p className="mt-2 text-sm text-[var(--text-secondary)]">
+                  Based on {ratingCount} {ratingCount === 1 ? "rating" : "ratings"}
+                </p>
+
+                <div className="mt-5 space-y-2">
+                  {[5, 4, 3, 2, 1].map((stars) => {
+                    const count = ratingBreakdown[stars] || 0;
+                    const pct = ratingCount > 0 ? Math.round((count / ratingCount) * 100) : 0;
+                    return (
+                      <div key={stars} className="flex items-center gap-2 text-xs">
+                        <span className="w-6 tabular-nums text-[var(--text-secondary)]">{stars}★</span>
+                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--bg-muted)]">
+                          <div
+                            className="h-full rounded-full bg-[var(--color-primary)]"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        <span className="w-8 text-right tabular-nums text-[var(--text-secondary)]">
+                          {count}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                {reviews.map((review) => (
+                  <div
+                    key={review._id}
+                    className="rounded-2xl border border-[var(--border)] bg-[var(--bg-main)] p-4"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-semibold">
+                        {review.user?.name || "Customer"}
+                      </p>
+                      <p className="text-xs text-[var(--text-secondary)]">
+                        {review.verifiedBuyer ? "Verified Buyer" : "Buyer"}
+                      </p>
+                    </div>
+                    <div className="mt-1 flex items-center gap-1">
+                      {[...Array(5)].map((_, i) => (
+                        <Star
+                          key={i}
+                          className={`h-3.5 w-3.5 ${
+                            i < review.rating
+                              ? "fill-[var(--color-primary)] text-[var(--color-primary)]"
+                              : "text-gray-300"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    {review.title && (
+                      <p className="mt-2 text-sm font-semibold">{review.title}</p>
+                    )}
+                    {review.comment && (
+                      <p className="mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">
+                        {review.comment}
+                      </p>
+                    )}
+                    {review.reply?.text && (
+                      <div className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-3">
+                        <p className="text-xs font-semibold text-[var(--color-primary)]">
+                          Seller response
+                        </p>
+                        <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                          {review.reply.text}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                ))}
+                {reviews.length === 0 && (
+                  <div className="rounded-2xl border border-dashed border-[var(--border)] px-4 py-10 text-center">
+                    <p className="text-sm font-medium text-[var(--text-primary)]">No reviews yet</p>
+                    <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                      Be the first to rate this product after purchasing.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
+
+      {isReviewModalOpen && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+          onClick={closeReviewModal}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="review-modal-title"
+            className="w-full max-w-lg overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] shadow-[0_30px_80px_-30px_rgba(0,0,0,0.45)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--color-primary)]">
+                  Verified purchase
+                </p>
+                <h3 id="review-modal-title" className="mt-1 text-lg font-bold text-[var(--text-primary)]">
+                  Write a review
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={closeReviewModal}
+                disabled={isSubmittingReview}
+                className="rounded-full border border-[var(--border)] p-2 text-[var(--text-secondary)] transition hover:bg-[var(--bg-muted)] disabled:opacity-50"
+                aria-label="Close review modal"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitReview} className="space-y-4 px-5 py-5">
+              <p className="text-sm text-[var(--text-secondary)]">
+                Reviewing <span className="font-semibold text-[var(--text-primary)]">{capitalizeText(product.name)}</span>
+              </p>
+
+              <label className="block">
+                <span className="mb-1.5 block text-sm font-medium">Rating</span>
+                <div className="flex items-center gap-2">
+                  {[1, 2, 3, 4, 5].map((stars) => (
+                    <button
+                      key={stars}
+                      type="button"
+                      onClick={() => setReviewForm((prev) => ({ ...prev, rating: stars }))}
+                      className="rounded-lg p-1 transition hover:bg-[var(--bg-muted)]"
+                      aria-label={`${stars} stars`}
+                    >
+                      <Star
+                        className={`h-6 w-6 ${
+                          stars <= reviewForm.rating
+                            ? "fill-[var(--color-primary)] text-[var(--color-primary)]"
+                            : "text-gray-300"
+                        }`}
+                      />
+                    </button>
+                  ))}
+                </div>
+              </label>
+
+              <label className="block">
+                <span className="mb-1.5 block text-sm font-medium">Title</span>
+                <input
+                  value={reviewForm.title}
+                  onChange={(e) =>
+                    setReviewForm((prev) => ({ ...prev, title: e.target.value }))
+                  }
+                  placeholder="Review title"
+                  className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg-main)] px-3 text-sm outline-none transition focus:border-[var(--color-primary)]"
+                />
+              </label>
+
+              <label className="block">
+                <span className="mb-1.5 block text-sm font-medium">Your feedback</span>
+                <textarea
+                  value={reviewForm.comment}
+                  onChange={(e) =>
+                    setReviewForm((prev) => ({ ...prev, comment: e.target.value }))
+                  }
+                  placeholder="Share what you liked or what could be better..."
+                  rows={4}
+                  className="w-full resize-none rounded-xl border border-[var(--border)] bg-[var(--bg-main)] px-3 py-2.5 text-sm outline-none transition focus:border-[var(--color-primary)]"
+                />
+              </label>
+
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={closeReviewModal}
+                  disabled={isSubmittingReview}
+                  className="h-11 rounded-xl border border-[var(--border)] px-4 text-sm font-semibold text-[var(--text-secondary)] transition hover:bg-[var(--bg-muted)] disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingReview}
+                  className="h-11 rounded-xl bg-gradient-to-r from-[var(--color-primary)] to-[var(--color-secondary)] px-5 text-sm font-bold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isSubmittingReview ? "Submitting…" : "Submit review"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       <SimilarProductsSection
         products={similarProducts}
