@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { fetchCart } from "../../api/cartApi";
 import { getAddresses } from "../../services/addressService";
+import { formatCurrency } from "../../utils/formatCurrency";
 import { getUserProfile } from "../../services/userService";
 import { validateCoupon } from "../../services/checkoutService";
 import { useNavigate, useLocation } from "react-router-dom";
@@ -171,7 +172,7 @@ export default function CheckoutPage() {
       const result = await validateCoupon(promoCode.trim(), itemsTotal);
       setDiscount(result);
       setIsPromoApplied(true);
-      toast.success(`Coupon "${result.code}" applied - LKR ${result.discountAmount} off`);
+      toast.success(`Coupon "${result.code}" applied - ${formatCurrency(result.discountAmount)} off`);
     } catch (err) {
       setDiscount(null);
       setIsPromoApplied(false);

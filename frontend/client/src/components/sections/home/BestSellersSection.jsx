@@ -6,6 +6,7 @@ import { addToCartApi } from "../../../api/cartApi";
 import { addToWishlistApi, removeFromWishlistApi } from "../../../api/wishlistApi";
 import { capitalizeText, filterBestSellers, getProductThumbnail } from "../../../utils/productHelpers";
 import { invalidateWishlistIdsCache } from "../../../utils/wishlistCache";
+import { formatCurrency } from "../../../utils/formatCurrency";
 
 function BestSellerCard({ product }) {
   const navigate = useNavigate();
@@ -90,11 +91,11 @@ function BestSellerCard({ product }) {
           </h3>
           <div className="mt-1.5 flex items-center gap-2">
             <span className="text-lg font-extrabold text-[var(--color-primary)]">
-              LKR {product.price}
+              {formatCurrency(product.price)}
             </span>
             {product.oldPrice && (
               <span className="text-sm text-[var(--text-muted)] line-through">
-                LKR {product.oldPrice}
+                {formatCurrency(product.oldPrice)}
               </span>
             )}
           </div>
@@ -135,8 +136,8 @@ export default function BestSellersSection({ products }) {
   if (items.length === 0) return null;
 
   return (
-    <section className="bg-[var(--bg-card)] px-4 py-16">
-      <div className="mx-auto max-w-7xl">
+    <section className="bg-[var(--bg-card)] px-3 py-16">
+      <div className="mx-auto max-w-screen-2xl">
         <div className="mb-14 flex items-end justify-between gap-4">
           <div className="relative">
             <span className="section-eyebrow relative mb-3 block">Top picks</span>

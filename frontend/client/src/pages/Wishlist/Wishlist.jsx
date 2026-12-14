@@ -8,6 +8,7 @@ import {
 } from "../../api/wishlistApi";
 import { addToCartApi } from "../../api/cartApi";
 import { capitalizeText, getProductThumbnail } from "../../utils/productHelpers";
+import { formatCurrency } from "../../utils/formatCurrency";
 
 export default function Wishlist() {
   const token = localStorage.getItem("token");
@@ -186,7 +187,7 @@ export default function Wishlist() {
                         {capitalizeText(item.product.name)}
                       </h3>
                       <p className="mt-1 font-bold text-[var(--color-primary)]">
-                        LKR {item.product.price}
+                        {formatCurrency(item.product.price)}
                       </p>
                     </div>
                   </div>

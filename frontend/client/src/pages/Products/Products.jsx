@@ -6,6 +6,7 @@ import { getProductsResource } from "../../api/productApi";
 import useCachedResource from "../../hooks/useCachedResource";
 import { fetchCategories } from "../../api/categoryApi";
 import { capitalizeText, filterBestSellers, filterNewArrivals } from "../../utils/productHelpers";
+import { formatCurrency } from "../../utils/formatCurrency";
 
 const LOCATIONS = ["Colombo", "Kandy", "Galle"];
 const RATINGS = [4, 3, 2, 1];
@@ -224,7 +225,7 @@ export default function Products() {
           style={{ background: "var(--color-secondary)" }}
         />
 
-        <div className="relative mx-auto flex max-w-7xl flex-col justify-between gap-6 md:flex-row md:items-end">
+        <div className="relative mx-auto flex max-w-screen-2xl flex-col justify-between gap-6 md:flex-row md:items-end">
           <div>
             <span className="section-eyebrow mb-3 block">{pageEyebrow}</span>
             <h1 className="display-font text-[2.4rem] font-black leading-[1.0] tracking-tight text-[var(--text-primary)] md:text-[3.6rem] lg:text-[4.4rem]">
@@ -257,7 +258,7 @@ export default function Products() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-7xl space-y-4 px-3 pb-10 md:px-4">
+      <div className="mx-auto max-w-screen-2xl space-y-4 px-2 pb-10 sm:px-3">
         {/* Horizontal filters */}
         <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 shadow-[0_16px_40px_-28px_var(--shadow)]">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -452,7 +453,7 @@ export default function Products() {
               ))}
               {(filters.price.min || filters.price.max) && (
                 <FilterChip
-                  label={`LKR ${filters.price.min || "0"} – ${filters.price.max || "∞"}`}
+                  label={`${formatCurrency(filters.price.min || 0)} – ${filters.price.max ? formatCurrency(filters.price.max) : "∞"}`}
                   onRemove={() => removeFilter("price")}
                 />
               )}

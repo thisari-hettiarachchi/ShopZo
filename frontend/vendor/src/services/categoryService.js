@@ -13,7 +13,9 @@ const normalizeCategories = (data) => {
 };
 
 const fetchFrom = async (url) => {
-  const res = await axios.get(url);
+  // Categories can be added or renamed from the admin app. Don't let a cached
+  // empty (or outdated) list prevent vendors from changing a product category.
+  const res = await axios.get(url, { cache: false });
   return normalizeCategories(res.data);
 };
 

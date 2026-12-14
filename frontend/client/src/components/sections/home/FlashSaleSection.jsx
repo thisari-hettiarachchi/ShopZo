@@ -42,8 +42,8 @@ export default function FlashSaleSection({ products }) {
   }
 
   return (
-    <section className="py-20 px-4 bg-[var(--bg-card)]">
-      <div className="max-w-7xl mx-auto">
+    <section className="py-20 px-3 bg-[var(--bg-card)]">
+      <div className="max-w-screen-2xl mx-auto">
         <div className="flex flex-wrap items-center justify-between gap-4 mb-12">
           <div className="flex items-center gap-4">
             <div className="relative">
@@ -79,7 +79,7 @@ export default function FlashSaleSection({ products }) {
           </Link>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
           {products.map((product, index) => (
             <motion.div
               key={product._id || index}

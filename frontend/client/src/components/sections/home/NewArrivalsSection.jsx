@@ -10,8 +10,8 @@ export default function NewArrivalsSection({ products }) {
   if (items.length === 0) return null;
 
   return (
-    <section className="bg-[var(--bg-main)] px-4 py-16">
-      <div className="mx-auto max-w-7xl">
+    <section className="bg-[var(--bg-main)] px-3 py-16">
+      <div className="mx-auto max-w-screen-2xl">
         <div className="mb-14 flex items-end justify-between gap-4">
           <div className="relative">
             <span className="section-eyebrow relative mb-3 block">Fresh drops</span>

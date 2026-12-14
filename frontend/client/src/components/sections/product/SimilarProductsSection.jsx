@@ -16,8 +16,8 @@ export default function SimilarProductsSection({ products, category }) {
     : "/products";
 
   return (
-    <section className="bg-[var(--bg-main)] px-4 py-16">
-      <div className="mx-auto max-w-7xl">
+    <section className="bg-[var(--bg-main)] px-3 py-16">
+      <div className="mx-auto max-w-screen-2xl">
         <ScrollReveal className="mb-14 flex items-end justify-between gap-4" y={20}>
           <div className="relative">
             <span className="section-eyebrow relative mb-3 block">You may also like</span>
@@ -36,7 +36,7 @@ export default function SimilarProductsSection({ products, category }) {
           </Link>
         </ScrollReveal>
 
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
           {items.map((product, index) => (
             <motion.div
               key={product._id || index}

@@ -14,8 +14,8 @@ export default function JustForYouSection({ products }) {
   const hasMore = visibleCount < items.length;
 
   return (
-    <section className="bg-[var(--bg-main)] px-4 py-20">
-      <div className="mx-auto max-w-7xl">
+    <section className="bg-[var(--bg-main)] px-3 py-20">
+      <div className="mx-auto max-w-screen-2xl">
         <div className="mb-14 flex flex-col items-center text-center">
           <span className="section-eyebrow mb-3">Personalized</span>
           <div className="flex w-full max-w-2xl items-center gap-5">

@@ -16,6 +16,7 @@ import {
   normalizeColors,
 } from "../utils/productColorOptions";
 import PageHeader from "../components/shared/PageHeader";
+import MeasurementOptions from "../components/product/MeasurementOptions";
 
 const MAX_IMAGES = 5;
 
@@ -455,6 +456,9 @@ export default function EditProductPage() {
               <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
                 Optional — leave empty if this product has no size or variant. Options update by category.
               </p>
+              <div className="mt-4">
+                <MeasurementOptions selected={form.sizes} onToggle={toggleSize} />
+              </div>
             </div>
 
             <div>
@@ -561,8 +565,8 @@ export default function EditProductPage() {
               </p>
 
               {form.colors.length > 0 && (
-                <div className="mt-4 space-y-3">
-                  <div>
+                <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+                  <div className="md:col-span-2">
                     <p className="text-sm font-medium text-[var(--text-primary)]">
                       Photos by color
                     </p>

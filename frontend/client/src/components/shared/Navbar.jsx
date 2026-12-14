@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
+import { formatCurrency } from '../../utils/formatCurrency'
 import { toast } from 'react-toastify'
 import {
   Search,
@@ -384,7 +385,7 @@ export default function Navbar() {
                       }}
                     >
                       <p className="text-sm font-semibold">{capitalizeText(item.name)}</p>
-                      <p className="text-xs text-[var(--text-secondary)]">LKR {item.price} • {item.category}</p>
+                      <p className="text-xs text-[var(--text-secondary)]">{formatCurrency(item.price)} • {item.category}</p>
                     </button>
                   ))}
                 </div>

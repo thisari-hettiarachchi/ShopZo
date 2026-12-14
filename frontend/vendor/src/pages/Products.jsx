@@ -6,6 +6,7 @@ import { getProducts, deleteProduct, updateProduct } from "../services/productSe
 import { getFlashSaleStatus } from "../services/settingsService";
 import { readVendorSession } from "../utils/authStorage";
 import { getProductThumbnail } from "../utils/productThumbnail";
+import { formatCurrency } from "../utils/formatCurrency";
 
 const getStockStatus = (stock) => {
   if (stock <= 0) return "Out of Stock";
@@ -203,7 +204,7 @@ export default function ProductsPage() {
                   <span className="text-sm text-[var(--text-secondary)]">• {product.sales || 0} sold</span>
                 </div>
                 <div className="flex justify-between items-center mb-4">
-                  <span className="text-2xl font-bold text-[var(--color-primary)]">LKR {product.price}</span>
+                  <span className="text-2xl font-bold text-[var(--color-primary)]">{formatCurrency(product.price)}</span>
                   <span className="text-sm text-[var(--text-secondary)]">Stock: {product.stock}</span>
                 </div>
                 <div className="flex gap-2">
